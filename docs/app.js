@@ -1,6 +1,6 @@
 "use strict";
 
-const state = { sessionId: localStorage.getItem("sessionId"), busy: false };
+const state = { sessionId: localStorage.getItem(window.BankApi.sessionKey), busy: false };
 const $ = (id) => document.getElementById(id);
 
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
@@ -38,7 +38,7 @@ function addMessage(role, text, { html = false } = {}) {
 const money = (x) => Number(x).toLocaleString("ru-RU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 async function api(path, body) {
-  const res = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" },
+  const res = await window.BankApi.request(path, { method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body ?? {}) });
   let data = null;
   try { data = await res.json(); } catch { /* пустой ответ */ }
@@ -140,7 +140,7 @@ function spendingChart(steps) {
 
 async function refreshPending() {
   if (!state.sessionId) return renderPending([]);
-  const res = await fetch(`/api/sessions/${state.sessionId}/pending`);
+  const res = await window.BankApi.request(`/api/sessions/${encodeURIComponent(state.sessionId)}/pending`);
   renderPending(res.ok ? await res.json() : []);
 }
 
@@ -178,7 +178,7 @@ async function send(text) {
   const typing = addMessage("agent", `<span class="typing">Агент работает…</span>`, { html: true });
   try {
     const r = await api("/api/chat", { message: text, session_id: state.sessionId });
-    state.sessionId = r.session_id; localStorage.setItem("sessionId", r.session_id);
+    state.sessionId = r.session_id; localStorage.setItem(window.BankApi.sessionKey, r.session_id);
     typing.remove();
     const msg = addMessage("agent", r.answer);
     const chart = spendingChart(r.steps);
@@ -203,7 +203,7 @@ $("confirm-all").addEventListener("click", async () => {
 async function loadAudit() {
   const box = $("audit");
   if (!state.traceId) { box.innerHTML = `<p class="empty">Сначала отправьте запрос</p>`; return; }
-  const events = await (await fetch(`/api/audit?trace_id=${state.traceId}`)).json();
+  const events = await (await window.BankApi.request(`/api/audit?trace_id=${encodeURIComponent(state.traceId)}&session_id=${encodeURIComponent(state.sessionId)}`)).json();
   const skip = new Set(["ts", "level", "logger", "event", "trace_id", "session_id"]);
   box.innerHTML = events.map((e) => {
     const kv = Object.entries(e).filter(([k]) => !skip.has(k))
@@ -236,8 +236,15 @@ $("fault-btn").addEventListener("click", async () => {
 });
 $("reset-btn").addEventListener("click", async () => {
   await api("/api/demo/reset");
-  localStorage.removeItem("sessionId"); state.sessionId = null; location.reload();
+  localStorage.removeItem(window.BankApi.sessionKey); state.sessionId = null; location.reload();
 });
 
-fetch("/api/health").then((r) => r.json()).then((h) => { $("llm-badge").textContent = `LLM: ${h.llm}`; }).catch(() => {});
-refreshPending();
+window.BankApi.request("/api/health").then((r) => {
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+  return r.json();
+}).then((h) => {
+  $("llm-badge").textContent = `LLM: ${h.llm}${h.model ? ` · ${h.model}` : ""}`;
+  $("fault-btn").hidden = h.demo_controls === false;
+  $("reset-btn").hidden = h.demo_controls === false;
+}).catch(() => { $("llm-badge").textContent = "Нет связи с сервером"; });
+refreshPending().catch(() => {});

@@ -13,7 +13,7 @@
     <span class="logo">ИП</span>
     <div>
       <div class="title">Бизнес-банк ИП</div>
-      <div class="subtitle">AI-агент · статическое демо: воспроизведение записанного прогона</div>
+      <div class="subtitle">AI-агент · живой диалог · имитация банковского API</div>
     </div>
   </div>
   <div class="controls">
@@ -41,6 +41,7 @@
       <button>Покажи последние поступления</button>
     </div>
     <form id="form" class="composer">
+      <button id="mic" type="button" class="ghost mic" title="Голосовой ввод" hidden>🎙</button>
       <input id="input" autocomplete="off" placeholder="Например: оплати счета, срок которых истекает на этой неделе">
       <button id="send" type="submit">Отправить</button>
     </form>
@@ -63,8 +64,8 @@
     </div>
   </aside>
 </main>
-<script src="recordings.js"></script>
-<script src="mock-api.js"></script>
+<script src="config.js"></script>
+<script src="api-client.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
